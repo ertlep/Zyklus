@@ -70,6 +70,11 @@ input[type=number].s{width:80px;padding:8px;border:1px solid var(--line);border-
 <section id="t-today" class="tab on">
   <div id="bk"></div>
   <div class="card" id="summary"></div>
+  <div class="card" id="lp">
+    <h3>🩸 Letzte Periode</h3>
+    <div class="row" style="margin:0"><input type="date" id="lpd" style="font-size:16px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx)"><button class="btn" id="lpb">Als 1. Periodentag speichern</button></div>
+    <div class="muted" id="lpi" style="margin-top:8px"></div>
+  </div>
   <div class="datebar">
     <button id="prev" aria-label="Vorheriger Tag">‹</button>
     <div id="dlabel"></div>
@@ -329,12 +334,23 @@ function renderSummary(){
 let chartIdx=null;
 function renderChart(){
   const box=$('#chart');$('#tip').textContent='';
-  const cyc=A.cycles;
-  if(!cyc.length){box.innerHTML='<p class="muted">Noch kein Zyklus erfasst. Trage zuerst den ersten Periodentag ein.</p>';$('#clabel').textContent='–';renderTable();return;}
+  let cyc=A.cycles,virt=false;
+  const tdates=A.dates.filter(d=>S.entries[d].temp);
+  if(!tdates.length){box.innerHTML='<p class="muted">Noch keine Temperaturwerte eingetragen.</p>';$('#clabel').textContent='–';renderTable();return;}
+  if(!cyc.some(x=>tdates.some(d=>d>=x.start&&d<=x.to))){
+    // Fallback: Kurve der letzten bis zu 35 Tage mit Werten, unabhängig vom Periodenbeginn
+    const lastT=tdates[tdates.length-1];
+    let st=add(lastT,-34);if(st<tdates[0])st=tdates[0];
+    const tl=tdates.filter(d=>d>=st).map(d=>({d,t:S.entries[d].temp}));
+    cyc=[{start:st,to:lastT,len:null,per:0,shift:detectShift(tl.filter(x=>!S.entries[x.d].disturbed))}];
+    virt=true;
+  }
   if(chartIdx==null||chartIdx>=cyc.length||chartIdx<0)chartIdx=cyc.length-1;
+  if(virt)chartIdx=0;
   const c=cyc[chartIdx];
   const isCur=chartIdx===cyc.length-1;
-  $('#clabel').innerHTML=`Zyklus ab ${fmt(c.start,{day:'numeric',month:'short',year:'numeric'})}<small>${c.len?c.len+' Tage':'läuft'}</small>`;
+  $('#clabel').innerHTML=virt?`Temperaturverlauf<small>seit ${fmt(c.start,{day:'numeric',month:'short'})} · Periodenbeginn fehlt noch</small>`
+    :`Zyklus ab ${fmt(c.start,{day:'numeric',month:'short',year:'numeric'})}<small>${c.len?c.len+' Tage':'läuft'}</small>`;
   $('#cprev').style.opacity=chartIdx===0?.35:1;$('#cnext').style.opacity=isCur?.35:1;
   const daysSoFar=diff(c.to,c.start)+1;
   const nDays=Math.min(50,Math.max(28,daysSoFar+(isCur?3:0),c.len||0,isCur?A.avgLen:0));
@@ -359,7 +375,7 @@ function renderChart(){
   for(let d=1;d<=nDays;d++){
     if(d===1||d%5===0)s+=`<text x="${X(d)}" y="${H-B+13}" text-anchor="middle">${d}</text>`;
   }
-  s+=`<text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle">Zyklustag</text>`;
+  s+=`<text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle">${virt?'Tag':'Zyklustag'}</text>`;
   // Blutung
   for(let i=0;i<daysSoFar;i++){
     const e=S.entries[add(c.start,i)];
@@ -375,7 +391,7 @@ function renderChart(){
     s+=`<text x="${X(od)+3}" y="${T+9}" style="fill:var(--ov);font-weight:700">ES</text>`;
     const cy=Y(c.shift.cover),sd=diff(c.shift.coverFrom,c.start)+1;
     s+=`<line x1="${X(sd)}" x2="${W-R}" y1="${cy}" y2="${cy}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-  }else if(isCur&&A.curOv){
+  }else if(isCur&&!virt&&A.curOv){
     const od=diff(A.curOv,c.start)+1;
     if(od>=1&&od<=nDays){
       s+=`<line x1="${X(od)}" x2="${X(od)}" y1="${T}" y2="${H-B}" stroke="var(--ov)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>`;
@@ -474,8 +490,21 @@ $('#sympt').onclick=e=>{
   setEntry(curDate,{symptoms:[...cur]});syncForm();
 };
 $('#clear').onclick=()=>{if(confirm('Eintrag dieses Tages löschen?')){delete S.entries[curDate];save();analyze();syncForm();renderSummary();}};
-$('#cprev').onclick=()=>{if(chartIdx>0){chartIdx--;renderChart()}};
-$('#cnext').onclick=()=>{if(chartIdx<A.cycles.length-1){chartIdx++;renderChart()}};
+$('#lpb').onclick=()=>{
+  const d=$('#lpd').value;
+  if(!d||d>todayS()){alert('Bitte ein Datum bis heute wählen.');return}
+  if(!hasBleed(entry(d)))setEntry(d,{bleeding:'medium'});
+  else if(!isPeriod(entry(d)))setEntry(d,{bleeding:'medium'});
+  renderSummary();renderLp();syncForm();
+};
+function renderLp(){
+  const c=A.cycles.length?A.cycles[A.cycles.length-1]:null;
+  $('#lpi').textContent=c?`Aktueller Zyklus begann am ${fmt(c.start,{weekday:'long',day:'numeric',month:'long'})}.`:'Wähle den ersten Tag deiner letzten Periode, dann zeigt die App den Zyklustag und die Prognose.';
+  if(c&&!$('#lpd').value)$('#lpd').value=c.start;
+  $('#lpd').max=todayS();
+}
+$('#cprev').onclick=()=>{if(A.cycles.length&&chartIdx>0){chartIdx--;renderChart()}};
+$('#cnext').onclick=()=>{if(A.cycles.length&&chartIdx<A.cycles.length-1){chartIdx++;renderChart()}};
 $('#mprev').onclick=()=>{cal.m--;if(cal.m<0){cal.m=11;cal.y--}renderCal()};
 $('#mnext').onclick=()=>{cal.m++;if(cal.m>11){cal.m=0;cal.y++}renderCal()};
 $('#cal').onclick=e=>{const d=e.target.closest('[data-d]');if(!d)return;if(d.dataset.d>todayS())return;curDate=d.dataset.d;showTab('today')};
@@ -506,7 +535,7 @@ function renderInfo(){
 }
 function refreshAll(){
   $('#sCyc').value=S.settings.cycleLen;$('#sLut').value=S.settings.lutealLen;
-  analyze();syncForm();renderSummary();renderBanner();renderInfo();
+  analyze();syncForm();renderSummary();renderBanner();renderInfo();renderLp();
 }
 $('#expCsv').onclick=()=>{
   const rows=['Datum;Temperatur;Gestört;Blutung;Zervixschleim;Symptome;Notiz'];
@@ -534,7 +563,7 @@ $('#wipe').onclick=()=>{if(confirm('Wirklich ALLE Daten löschen?')&&confirm('Da
 
 /* ---------- Start ---------- */
 $('#sCyc').value=S.settings.cycleLen;$('#sLut').value=S.settings.lutealLen;
-analyze();buildForm();syncForm();renderSummary();renderBanner();renderInfo();
+analyze();buildForm();syncForm();renderSummary();renderBanner();renderInfo();renderLp();
 (async()=>{
   try{
     const d=await idbGet();
