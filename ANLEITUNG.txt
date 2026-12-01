@@ -1,0 +1,15 @@
+ZYKLUS-APP AUF GITHUB PAGES VEROEFFENTLICHEN
+============================================
+1. ZIP auf dem Rechner entpacken (GitHub entpackt ZIPs nicht selbst).
+2. Auf github.com ein kostenloses Konto anlegen.
+3. Oben rechts "+" -> "New repository". Name z. B. "zyklus", Sichtbarkeit "Public"
+   (Pages ist im Gratis-Tarif nur bei oeffentlichen Repos moeglich), "Create repository".
+4. "uploading an existing file" anklicken, die 5 Dateien (index.html, manifest.json,
+   sw.js, icon-192.png, icon-512.png) hineinziehen, unten "Commit changes".
+5. Settings -> Pages -> Source: "Deploy from a branch", Branch "main", Ordner "/ (root)", Save.
+6. Nach 1-2 Minuten erscheint oben die Adresse: https://DEIN-NAME.github.io/zyklus/
+7. Adresse in Chrome auf dem Android-Handy oeffnen -> Menue (3 Punkte) ->
+   "App installieren" bzw. "Zum Startbildschirm hinzufuegen".
+8. Einmal online oeffnen; danach laeuft die App auch ohne Internet.
+Die Seite enthaelt keine persoenlichen Daten. Eintraege bleiben nur auf dem Handy.
+Backup: Mehr -> "Backup sichern / teilen" -> OneDrive im Teilen-Menue waehlen.
